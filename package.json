@@ -1,0 +1,24 @@
+{
+  "name": "claude-code-ssh-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server for executing SSH commands on remote servers",
+  "type": "module",
+  "bin": {
+    "ssh-mcp-server": "./build/index.js"
+  },
+  "scripts": {
+    "build": "tsc && chmod 755 build/index.js"
+  },
+  "files": ["build"],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "ssh-config": "^5.0.0",
+    "ssh2": "^1.16.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ssh2": "^1.15.0",
+    "typescript": "^5.7.0"
+  }
+}
