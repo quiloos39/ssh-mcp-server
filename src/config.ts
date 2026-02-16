@@ -68,18 +68,55 @@ export function buildConnectConfig(params: {
   }
 
   // Auth: private key from SSH config IdentityFile
+  // SSH configs often have multiple IdentityFile entries (host-specific + Host *).
+  // Like OpenSSH, try each key in order until one is accepted by the server.
   if (hostConfig.IdentityFile && hostConfig.IdentityFile.length > 0) {
+    const keys: Buffer[] = [];
     for (const raw of hostConfig.IdentityFile) {
       const keyPath = expandTilde(raw);
       if (existsSync(keyPath)) {
         try {
-          config.privateKey = readFileSync(keyPath);
-          if (params.passphrase) config.passphrase = params.passphrase;
-          return config;
+          keys.push(readFileSync(keyPath));
         } catch {
-          // try next key
+          // skip unreadable key
         }
       }
+    }
+
+    if (keys.length === 1) {
+      config.privateKey = keys[0];
+      if (params.passphrase) config.passphrase = params.passphrase;
+      return config;
+    }
+
+    if (keys.length > 1) {
+      const username = config.username ?? "root";
+      const useAgent =
+        params.useAgent !== false && !!process.env.SSH_AUTH_SOCK;
+
+      let authIndex = 0;
+      config.authHandler = (_methodsLeft, _partialSuccess, next) => {
+        if (authIndex < keys.length) {
+          (next as Function)({
+            type: "publickey",
+            username,
+            key: keys[authIndex++],
+            ...(params.passphrase ? { passphrase: params.passphrase } : {}),
+          });
+          return;
+        }
+        if (useAgent && authIndex === keys.length) {
+          authIndex++;
+          (next as Function)({
+            type: "agent",
+            username,
+            agent: process.env.SSH_AUTH_SOCK,
+          });
+          return;
+        }
+        (next as Function)(false);
+      };
+      return config;
     }
   }
 
